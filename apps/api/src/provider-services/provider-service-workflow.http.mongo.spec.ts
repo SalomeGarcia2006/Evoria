@@ -26,12 +26,12 @@ import {
 import { ProviderServiceWorkflow } from './provider-service-workflow.service';
 
 test('HTTP: confirmación de proveedor, presupuesto, correo y aislamiento en MongoDB real', async (t) => {
-  const messages: Array<{ to: string; text: string }> = [];
+  const messages: Array<{ to: string; text: string; html?: string }> = [];
   let failMail = false;
   const api = await createHttpTestApi('provider_confirmation', undefined, {
-    async send(to, _subject, text) {
+    async send(to, _subject, text, html) {
       if (failMail) throw new Error('SMTP temporalmente no disponible');
-      messages.push({ to, text });
+      messages.push({ to, text, html });
     },
   });
   const workflow = api.get(ProviderServiceWorkflow);
@@ -384,6 +384,8 @@ test('HTTP: confirmación de proveedor, presupuesto, correo y aislamiento en Mon
           assert.match(matching[0].text, /Inicio: 2030-01-10 14:00/);
           assert.match(matching[0].text, /Fin: 2030-01-10 17:30/);
           assert.match(matching[0].text, /Monto acordado: \$300 COP/);
+          assert.match(matching[0].html ?? '', /Montaje de luces/);
+          assert.match(matching[0].html ?? '', /Revisar y responder/);
           assert.equal(await spent(ev.id), 0);
           const credentials = await link(service.id);
           await data(

@@ -794,7 +794,12 @@ export class ProviderServiceWorkflow implements OnModuleInit, OnModuleDestroy {
                 endTime: service.endTime,
                 responseUrl: `${base}/provider-service-confirmation#id=${service._id.toString()}&token=${token}`,
               });
-              await this.mail.send(job.recipient, email.subject, email.text);
+              await this.mail.send(
+                job.recipient,
+                email.subject,
+                email.text,
+                email.html,
+              );
               await this.services.updateOne(
                 { _id: service._id, confirmationVersion: job.version },
                 { $set: { emailDelivery: 'sent', emailSentAt: new Date() } },
