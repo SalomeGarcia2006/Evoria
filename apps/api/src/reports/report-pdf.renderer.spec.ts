@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { PDFDocument } from 'pdf-lib';
+import { spawnSync } from 'node:child_process';
 import { renderReportPdf, type ReportPdfDocument } from './report-pdf.renderer';
 
 function document(): ReportPdfDocument {
@@ -35,6 +36,40 @@ function document(): ReportPdfDocument {
     ],
   };
 }
+
+test('genera el PDF cuando el despliegue no incluye fuentes estándar de PDFKit', () => {
+  const program = `
+    const Module = require('node:module');
+    const original = Module.createRequire;
+    Module.createRequire = function (...args) {
+      const load = original.apply(this, args);
+      const guarded = function (name) {
+        if (name.startsWith('#standard-fonts/')) throw new Error('Fuente estándar ausente');
+        return load(name);
+      };
+      Object.assign(guarded, load);
+      return guarded;
+    };
+    const { renderReportPdf } = require('./src/reports/report-pdf.renderer');
+    renderReportPdf(${JSON.stringify(document()).replace('"2026-11-18T15:00:00.000Z"', "new Date('2026-11-18T15:00:00.000Z')")})
+      .then(bytes => { if (bytes.subarray(0, 5).toString() !== '%PDF-') process.exitCode = 1; })
+      .catch(error => { console.error(error); process.exitCode = 1; });
+  `;
+  const child = spawnSync(
+    process.execPath,
+    ['-r', 'ts-node/register', '-e', program],
+    {
+      cwd: process.cwd(),
+      encoding: 'utf8',
+      timeout: 30000,
+    },
+  );
+  assert.equal(
+    child.status,
+    0,
+    child.stderr || child.error?.message || 'Error',
+  );
+});
 
 test('genera PDF multipágina A4 con fuentes embebidas y metadatos legibles', async () => {
   const bytes = await renderReportPdf(document());

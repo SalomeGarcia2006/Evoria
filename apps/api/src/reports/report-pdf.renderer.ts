@@ -88,6 +88,7 @@ class CorporateReportPdf {
   constructor(private readonly input: ReportPdfDocument) {
     this.doc = new PDFDocument({
       size: 'A4',
+      font: regular,
       margin: M,
       autoFirstPage: false,
       bufferPages: true,
