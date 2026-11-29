@@ -1698,7 +1698,6 @@ export function FirstVisitTour() {
                   </span>
                   <span>
                     <strong>Ver guía de {guides[guidePathname].title}</strong>
-                    <small>Recorrido interactivo de 2 minutos</small>
                   </span>
                 </button>
               ) : (

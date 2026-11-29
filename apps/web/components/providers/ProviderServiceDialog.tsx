@@ -49,7 +49,6 @@ export function ProviderServiceDialog({
     endTime: '',
     amount: '',
   });
-  const [search, setSearch] = useState('');
   const [category, setCategory] = useState<ProviderCategory | ''>('');
   const [attempt, setAttempt] = useState(0);
   const [providers, setProviders] = useState<{
@@ -62,13 +61,12 @@ export function ProviderServiceDialog({
   const feedback = useFeedback();
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [validationAlert, setValidationAlert] = useState<string | null>(null);
-  const key = JSON.stringify([search, category, attempt]);
+  const key = JSON.stringify([category, attempt]);
   useEffect(() => {
     if (!canSelect) return;
     let active = true;
     const timer = setTimeout(() => {
       getProviders({
-        search,
         category: category || undefined,
         status: 'activo',
         page: 1,
@@ -79,7 +77,6 @@ export function ProviderServiceDialog({
           for (let page = 2; page <= data.pagination.totalPages; page += 1) {
             if (!active) return data;
             const next = await getProviders({
-              search,
               category: category || undefined,
               status: 'activo',
               page,
@@ -107,7 +104,7 @@ export function ProviderServiceDialog({
       active = false;
       clearTimeout(timer);
     };
-  }, [canSelect, key, search, category]);
+  }, [canSelect, key, category]);
   const providerData = providers?.key === key ? providers.data : undefined;
   const providerError = providers?.key === key ? providers.error : undefined;
   const eventStart = eventDay(event.startAt);
@@ -127,8 +124,9 @@ export function ProviderServiceDialog({
       next.serviceName = 'Escribe un nombre de al menos dos caracteres.';
     if (!values.startDate)
       next.startDate = 'Indica la fecha acordada de prestación.';
-    if (values.endTime && !values.endDate)
-      next.endDate = 'Indica una fecha de fin para la hora de fin.';
+    if (!values.startTime) next.startTime = 'Indica la hora de inicio.';
+    if (!values.endDate) next.endDate = 'Indica la fecha de fin.';
+    if (!values.endTime) next.endTime = 'Indica la hora de fin.';
     if (values.endDate && values.endDate < values.startDate)
       next.endDate = 'El fin no puede ser anterior al inicio.';
     if (
@@ -156,9 +154,9 @@ export function ProviderServiceDialog({
       serviceName: values.serviceName.trim(),
       description: values.description.trim() || null,
       startDate: values.startDate,
-      startTime: values.startTime || null,
-      endDate: values.endDate || null,
-      endTime: values.endTime || null,
+      startTime: values.startTime,
+      endDate: values.endDate,
+      endTime: values.endTime,
       agreedAmountCop: amount,
     };
     try {
@@ -206,34 +204,24 @@ export function ProviderServiceDialog({
         <fieldset disabled={busy} className="grid min-w-0 gap-4">
           {canSelect ? (
             <div className="grid gap-3 rounded-xl border border-sky-blue p-4">
-              <div className="grid gap-3 sm:grid-cols-2">
-                <Field
-                  label="Buscar proveedor"
-                  value={search}
-                  maxLength={120}
+              <label className="grid gap-2 text-sm font-semibold">
+                Categoría del proveedor
+                <select
+                  aria-label="Categoría del proveedor"
+                  className={inputClass}
+                  value={category}
                   onChange={(e) => {
-                    setSearch(e.target.value);
+                    setCategory(e.target.value as ProviderCategory | '');
                   }}
-                />
-                <label className="grid gap-2 text-sm font-semibold">
-                  Categoría del proveedor
-                  <select
-                    aria-label="Categoría del proveedor"
-                    className={inputClass}
-                    value={category}
-                    onChange={(e) => {
-                      setCategory(e.target.value as ProviderCategory | '');
-                    }}
-                  >
-                    <option value="">Todas las categorías</option>
-                    {PROVIDER_CATEGORIES.map((value) => (
-                      <option key={value} value={value}>
-                        {categoryLabels[value]}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              </div>
+                >
+                  <option value="">Todas las categorías</option>
+                  {PROVIDER_CATEGORIES.map((value) => (
+                    <option key={value} value={value}>
+                      {categoryLabels[value]}
+                    </option>
+                  ))}
+                </select>
+              </label>
               {providerError ? (
                 <>
                   <ErrorMessage message={providerError} />
@@ -322,17 +310,17 @@ export function ProviderServiceDialog({
                 },
                 {
                   key: 'startTime',
-                  label: 'Hora de inicio (opcional)',
+                  label: 'Hora de inicio',
                   type: 'time',
                 },
                 {
                   key: 'endDate',
-                  label: 'Fecha de fin (opcional)',
+                  label: 'Fecha de fin',
                   type: 'date',
                 },
                 {
                   key: 'endTime',
-                  label: 'Hora de fin (opcional)',
+                  label: 'Hora de fin',
                   type: 'time',
                 },
               ] as const
@@ -341,7 +329,7 @@ export function ProviderServiceDialog({
                 key={field.key}
                 label={field.label}
                 type={field.type}
-                required={field.key === 'startDate'}
+                required
                 error={errors[field.key]}
                 value={values[field.key]}
                 onChange={(e) =>

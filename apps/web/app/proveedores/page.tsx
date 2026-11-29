@@ -98,7 +98,7 @@ function ProvidersContent() {
           actions={
             can('proveedores.crear') && (
               <Button onClick={() => setPanel('create')}>
-                Crear proveedor
+                Registrar proveedor
               </Button>
             )
           }

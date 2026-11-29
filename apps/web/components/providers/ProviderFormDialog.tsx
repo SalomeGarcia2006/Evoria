@@ -142,14 +142,14 @@ export function ProviderFormDialog({
     }
   }
   const labels = {
-    name: 'Nombre',
+    name: 'Nombre del servicio',
     contactName: 'Persona de contacto',
     phone: 'Teléfono',
     email: 'Correo',
   } as const;
   return (
     <ProviderDialogShell
-      title={provider ? 'Editar proveedor' : 'Crear proveedor'}
+      title={provider ? 'Editar proveedor' : 'Registrar proveedor'}
       busy={busy}
       onClose={onClose}
     >
