@@ -112,7 +112,10 @@ export function RegistrationForm() {
     };
   }, []);
 
-  const normalizedEmail = email.trim().toLowerCase();
+  const normalizedEmailLocalPart = email.trim().toLowerCase();
+  const normalizedEmail = company?.emailDomain
+    ? `${normalizedEmailLocalPart}@${company.emailDomain}`
+    : '';
   const normalizedCode = code.replace(/\s/g, '');
   const codeCharacters = Array.from(
     { length: 6 },
@@ -126,10 +129,13 @@ export function RegistrationForm() {
       return 'Ingresa un nombre válido de 2 a 120 caracteres.';
     if (normalizedLastName.length < 2 || normalizedLastName.length > 120)
       return 'Ingresa apellidos válidos de 2 a 120 caracteres.';
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail))
+    if (
+      !normalizedEmailLocalPart ||
+      /[\s@]/.test(normalizedEmailLocalPart) ||
+      normalizedEmailLocalPart.length > 64 ||
+      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)
+    )
       return 'Ingresa un correo electrónico válido.';
-    if (normalizedEmail.split('@')[1] !== company?.emailDomain)
-      return `Usa tu correo corporativo @${company?.emailDomain}.`;
     if (!PASSWORD_PATTERN.test(password))
       return 'La contraseña debe tener entre 8 y 128 caracteres, una minúscula, una mayúscula, un número y un carácter especial.';
     if (password !== confirmation) return 'Las contraseñas no coinciden.';
@@ -366,13 +372,22 @@ export function RegistrationForm() {
               <input
                 autoComplete="email"
                 id="registration-email"
-                maxLength={150}
-                onChange={(event) => setEmail(event.target.value)}
-                placeholder={`nombre@${company.emailDomain}`}
+                inputMode="email"
+                maxLength={64}
+                onChange={(event) =>
+                  setEmail(event.target.value.split('@', 1)[0])
+                }
+                placeholder="nombre"
                 required
-                type="email"
+                type="text"
                 value={email}
               />
+              <span
+                className="registration-email-domain"
+                id="registration-email-domain"
+              >
+                @{company.emailDomain}
+              </span>
             </div>
           </div>
           <div className="registration-fields">
