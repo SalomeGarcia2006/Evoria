@@ -30,53 +30,6 @@ import {
 const fieldClassName =
   'w-full rounded-xl border border-sky-blue bg-white px-3 py-2 font-normal outline-none focus:border-teal focus:ring-2 focus:ring-sky-blue';
 
-function PasswordVisibilityButton({
-  visible,
-  onClick,
-  field,
-}: {
-  visible: boolean;
-  onClick: () => void;
-  field: string;
-}) {
-  const label = `${visible ? 'Ocultar' : 'Mostrar'} ${field}`;
-  return (
-    <button
-      aria-label={label}
-      className="absolute inset-y-0 right-0 grid w-11 place-items-center text-teal transition hover:text-violet"
-      onClick={onClick}
-      title={label}
-      type="button"
-    >
-      <svg
-        aria-hidden="true"
-        fill="none"
-        height="20"
-        stroke="currentColor"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        strokeWidth="2"
-        viewBox="0 0 24 24"
-        width="20"
-      >
-        {visible ? (
-          <>
-            <path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12Z" />
-            <circle cx="12" cy="12" r="2.5" />
-          </>
-        ) : (
-          <>
-            <path d="m3 3 18 18" />
-            <path d="M10.6 6.2A10.8 10.8 0 0 1 12 6c6.5 0 10 6 10 6a18 18 0 0 1-3 3.8" />
-            <path d="M6.2 6.2C3.6 8 2 12 2 12s3.5 6 10 6c1.3 0 2.5-.2 3.5-.6" />
-            <path d="M9.9 9.9a3 3 0 0 0 4.2 4.2" />
-          </>
-        )}
-      </svg>
-    </button>
-  );
-}
-
 type TenantCreationStep = 1 | 2 | 3;
 
 const tenantCreationSteps: { number: TenantCreationStep; title: string }[] = [
@@ -127,8 +80,6 @@ export default function EmpresasPage() {
   const { user, refreshSession } = useAuth();
   const feedback = useFeedback();
   const [isSaving, setIsSaving] = useState(false);
-  const [showPassword, setShowPassword] = useState(false);
-  const [showConfirmation, setShowConfirmation] = useState(false);
   const [activeStep, setActiveStep] = useState<TenantCreationStep>(1);
   const [error, setError] = useState('');
   const [createdTenant, setCreatedTenant] = useState<CreatedTenant | null>(
@@ -146,8 +97,6 @@ export default function EmpresasPage() {
 
   function openCreateDialog() {
     setError('');
-    setShowPassword(false);
-    setShowConfirmation(false);
     if (pendingContext || preserveCreateDraft) {
       if (pendingContext) setActiveStep(3);
     } else {
@@ -560,43 +509,29 @@ export default function EmpresasPage() {
                     </label>
                     <label className="grid gap-2 text-sm font-semibold">
                       Contraseña inicial del propietario
-                      <span className="relative block">
-                        <input
-                          autoComplete="new-password"
-                          className={`${fieldClassName} pr-12`}
-                          minLength={8}
-                          maxLength={128}
-                          name="ownerPassword"
-                          placeholder="8 a 128 caracteres, con mayúscula, número y símbolo"
-                          required
-                          type={showPassword ? 'text' : 'password'}
-                        />
-                        <PasswordVisibilityButton
-                          field="contraseña del propietario"
-                          onClick={() => setShowPassword(!showPassword)}
-                          visible={showPassword}
-                        />
-                      </span>
+                      <input
+                        autoComplete="new-password"
+                        className={fieldClassName}
+                        minLength={8}
+                        maxLength={128}
+                        name="ownerPassword"
+                        placeholder="8 a 128 caracteres, con mayúscula, número y símbolo"
+                        required
+                        type="password"
+                      />
                     </label>
                     <label className="grid gap-2 text-sm font-semibold">
                       Confirmar contraseña del propietario
-                      <span className="relative block">
-                        <input
-                          autoComplete="new-password"
-                          className={`${fieldClassName} pr-12`}
-                          minLength={8}
-                          maxLength={128}
-                          name="confirmOwnerPassword"
-                          placeholder="Repite la contraseña"
-                          required
-                          type={showConfirmation ? 'text' : 'password'}
-                        />
-                        <PasswordVisibilityButton
-                          field="confirmación de contraseña"
-                          onClick={() => setShowConfirmation(!showConfirmation)}
-                          visible={showConfirmation}
-                        />
-                      </span>
+                      <input
+                        autoComplete="new-password"
+                        className={fieldClassName}
+                        minLength={8}
+                        maxLength={128}
+                        name="confirmOwnerPassword"
+                        placeholder="Repite la contraseña"
+                        required
+                        type="password"
+                      />
                     </label>
                   </section>
                   <section

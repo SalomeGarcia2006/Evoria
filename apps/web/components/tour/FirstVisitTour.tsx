@@ -710,7 +710,7 @@ export function FirstVisitTour() {
           popover: {
             title: `Conoce ${guide.title}`,
             description: `${guide.description} Elige cómo quieres recorrer esta guía.`,
-            showButtons: [],
+            showButtons: ['close'],
           },
         });
       } else if (continuation?.direction === 'forward') {
