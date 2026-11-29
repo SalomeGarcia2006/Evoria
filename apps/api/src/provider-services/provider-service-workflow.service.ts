@@ -782,7 +782,9 @@ export class ProviderServiceWorkflow implements OnModuleInit, OnModuleDestroy {
                   'El secreto cambió; se requiere un reenvío autorizado.',
                 );
               const email = providerServiceRequestEmail({
-                companyName: company?.name ?? 'Empresa de EVORIA',
+                companyName: company.name,
+                companyNit: company.nit,
+                companySector: company.sector,
                 eventName: event.name,
                 serviceName: service.serviceName,
                 startDate: service.startDate,
