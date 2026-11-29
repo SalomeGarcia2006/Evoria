@@ -1,10 +1,9 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useAuth } from '../../hooks/useAuth';
 import {
-  assignTenantOwner,
   deactivateTenant,
   getTenantContext,
   getTenants,
@@ -12,12 +11,72 @@ import {
   type TenantContext,
   type TenantOption,
 } from '../../services/tenants.service';
-import { getUsers, type CompanyUser } from '../../services/users.service';
 import { ConfirmProviderAction } from '../providers/ConfirmProviderAction';
 import { Button } from '../ui/Button';
 import { FeedbackMessages, useFeedback } from '../ui/Feedback';
 import panelHeadingStyles from '../ui/PanelHeading.module.css';
 import tenantCardStyles from './TenantCards.module.css';
+
+type OwnerCreationForm = {
+  ownerName: string;
+  ownerEmail: string;
+  ownerPassword: string;
+  confirmOwnerPassword: string;
+};
+
+const emptyOwnerForm: OwnerCreationForm = {
+  ownerName: '',
+  ownerEmail: '',
+  ownerPassword: '',
+  confirmOwnerPassword: '',
+};
+
+function PasswordVisibilityButton({
+  visible,
+  onClick,
+  field,
+}: {
+  visible: boolean;
+  onClick: () => void;
+  field: string;
+}) {
+  const label = `${visible ? 'Ocultar' : 'Mostrar'} ${field}`;
+  return (
+    <button
+      aria-label={label}
+      className="absolute inset-y-0 right-0 grid w-11 place-items-center text-teal transition hover:text-violet"
+      onClick={onClick}
+      title={label}
+      type="button"
+    >
+      <svg
+        aria-hidden="true"
+        fill="none"
+        height="20"
+        stroke="currentColor"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        strokeWidth="2"
+        viewBox="0 0 24 24"
+        width="20"
+      >
+        {visible ? (
+          <>
+            <path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12Z" />
+            <circle cx="12" cy="12" r="2.5" />
+          </>
+        ) : (
+          <>
+            <path d="m3 3 18 18" />
+            <path d="M10.6 6.2A10.8 10.8 0 0 1 12 6c6.5 0 10 6 10 6a18 18 0 0 1-3 3.8" />
+            <path d="M6.2 6.2C3.6 8 2 12 2 12s3.5 6 10 6c1.3 0 2.5-.2 3.5-.6" />
+            <path d="M9.9 9.9a3 3 0 0 0 4.2 4.2" />
+          </>
+        )}
+      </svg>
+    </button>
+  );
+}
 
 export function TenantSelector({
   revision,
@@ -38,11 +97,21 @@ export function TenantSelector({
   const [attempt, setAttempt] = useState(0);
   const [deactivating, setDeactivating] = useState<TenantOption | null>(null);
   const [companyContext, setCompanyContext] = useState<TenantContext>();
-  const [ownerCandidates, setOwnerCandidates] = useState<CompanyUser[]>();
-  const [selectedOwner, setSelectedOwner] = useState('');
-  const [ownerBusy, setOwnerBusy] = useState(false);
   const [ownerError, setOwnerError] = useState('');
+  const [ownerDialogTenant, setOwnerDialogTenant] =
+    useState<TenantOption | null>(null);
+  const [ownerForm, setOwnerForm] = useState<OwnerCreationForm>(emptyOwnerForm);
+  const [showOwnerPassword, setShowOwnerPassword] = useState(false);
+  const [showOwnerPasswordConfirmation, setShowOwnerPasswordConfirmation] =
+    useState(false);
+  const ownerDialog = useRef<HTMLDialogElement>(null);
   const isPlatform = user?.scope === 'platform';
+
+  useEffect(() => {
+    const dialog = ownerDialog.current;
+    if (ownerDialogTenant && dialog && !dialog.open) dialog.showModal();
+    else if (!ownerDialogTenant && dialog?.open) dialog.close();
+  }, [ownerDialogTenant]);
 
   useEffect(() => {
     if (
@@ -56,8 +125,6 @@ export function TenantSelector({
       .then((context) => {
         if (active) {
           setCompanyContext(context);
-          setOwnerCandidates(undefined);
-          setSelectedOwner('');
           setOwnerError('');
         }
       })
@@ -73,57 +140,6 @@ export function TenantSelector({
       active = false;
     };
   }, [user?.scope, user?.tenant?.id, user?.permissions]);
-
-  async function chooseOwner() {
-    setOwnerBusy(true);
-    setOwnerError('');
-    try {
-      setOwnerCandidates(
-        (await getUsers()).filter(
-          (member) => member.status === 'activo' && member.id !== user?.id,
-        ),
-      );
-    } catch (error) {
-      setOwnerError(
-        error instanceof Error
-          ? error.message
-          : 'No fue posible cargar los usuarios.',
-      );
-    } finally {
-      setOwnerBusy(false);
-    }
-  }
-
-  async function saveOwner() {
-    if (!selectedOwner || ownerBusy) return;
-    const candidate = ownerCandidates?.find(
-      (member) => member.id === selectedOwner,
-    );
-    if (!candidate) return;
-    const confirmed = await feedback.confirm(
-      'Confirmar propietario',
-      `¿Confirmas que ${candidate.name} (${candidate.email}) es el propietario de esta empresa? Esta asignación no se puede cambiar desde aquí.`,
-      'Asignar propietario',
-      'warning',
-    );
-    if (!confirmed) return;
-    setOwnerBusy(true);
-    setOwnerError('');
-    try {
-      const updated = await assignTenantOwner(selectedOwner);
-      setCompanyContext(updated);
-      setOwnerCandidates(undefined);
-      feedback.notify('Propietario asignado correctamente.');
-    } catch (error) {
-      setOwnerError(
-        error instanceof Error
-          ? error.message
-          : 'No fue posible asignar el propietario.',
-      );
-    } finally {
-      setOwnerBusy(false);
-    }
-  }
 
   useEffect(() => {
     if (!isPlatform || !user?.isDeveloper) return;
@@ -187,6 +203,18 @@ export function TenantSelector({
       setIsChanging(false);
       setChangingTenantId(null);
     }
+  }
+
+  function openOwnerDialog(tenant: TenantOption) {
+    setOwnerForm(emptyOwnerForm);
+    setShowOwnerPassword(false);
+    setShowOwnerPasswordConfirmation(false);
+    setOwnerDialogTenant(tenant);
+  }
+
+  function closeOwnerDialog() {
+    setOwnerDialogTenant(null);
+    setOwnerForm(emptyOwnerForm);
   }
 
   if (!user) return null;
@@ -274,12 +302,13 @@ export function TenantSelector({
                   ? [owner.name, 'lastName' in owner ? owner.lastName : null]
                       .filter(Boolean)
                       .join(' ')
+                      .trim() || 'No disponible'
                   : 'No disponible'}
               </dd>
             </div>
             <div>
               <dt>Correo del propietario</dt>
-              <dd>{owner?.email ?? 'No disponible'}</dd>
+              <dd>{owner?.email || 'No disponible'}</dd>
             </div>
             <div>
               <dt>NIT de la empresa</dt>
@@ -292,46 +321,14 @@ export function TenantSelector({
             </div>
           </dl>
           {ownerError && <p role="alert">{ownerError}</p>}
-          {user.isDeveloper && context && !context.owner && !created && (
-            <div className="mt-4 grid gap-3">
-              <p>
-                Esta empresa aún no tiene un propietario identificado.
-                Selecciona la cuenta correspondiente.
+          {context &&
+            !created &&
+            (!context.owner?.name || !context.owner?.email) && (
+              <p className="mt-4 text-sm text-muted">
+                Comunícate con el desarrollador para que agregue la información
+                del propietario.
               </p>
-              {ownerCandidates ? (
-                <>
-                  <label htmlFor="company-owner">Propietario</label>
-                  <select
-                    id="company-owner"
-                    value={selectedOwner}
-                    onChange={(event) => setSelectedOwner(event.target.value)}
-                  >
-                    <option value="">Selecciona un usuario</option>
-                    {ownerCandidates.map((member) => (
-                      <option key={member.id} value={member.id}>
-                        {member.name} ({member.email})
-                      </option>
-                    ))}
-                  </select>
-                  <Button
-                    type="button"
-                    onClick={() => void saveOwner()}
-                    disabled={!selectedOwner || ownerBusy}
-                  >
-                    {ownerBusy ? 'Guardando…' : 'Asignar propietario'}
-                  </Button>
-                </>
-              ) : (
-                <Button
-                  type="button"
-                  onClick={() => void chooseOwner()}
-                  disabled={ownerBusy}
-                >
-                  {ownerBusy ? 'Cargando…' : 'Identificar propietario'}
-                </Button>
-              )}
-            </div>
-          )}
+            )}
         </section>
       </>
     );
@@ -415,6 +412,39 @@ export function TenantSelector({
                     <dd className="mt-1 break-all text-sm font-semibold">
                       {tenant.nit}
                     </dd>
+                    <div className="mt-4 grid gap-2 rounded-xl border border-sky-blue bg-white/70 p-3">
+                      <div>
+                        <dt className="text-xs font-semibold uppercase tracking-wide text-muted">
+                          Nombre del propietario
+                        </dt>
+                        <dd className="mt-1 break-words text-sm font-semibold">
+                          {tenant.owner
+                            ? [tenant.owner.name, tenant.owner.lastName]
+                                .filter(Boolean)
+                                .join(' ')
+                                .trim() || 'No disponible'
+                            : 'No disponible'}
+                        </dd>
+                      </div>
+                      <div>
+                        <dt className="text-xs font-semibold uppercase tracking-wide text-muted">
+                          Correo del propietario
+                        </dt>
+                        <dd className="mt-1 break-all text-sm font-semibold">
+                          {tenant.owner?.email || 'No disponible'}
+                        </dd>
+                      </div>
+                      {user.permissions.includes('empresas.editar') &&
+                        (!tenant.owner?.name || !tenant.owner?.email) && (
+                          <Button
+                            type="button"
+                            variant="secondary"
+                            onClick={() => openOwnerDialog(tenant)}
+                          >
+                            Agregar propietario
+                          </Button>
+                        )}
+                    </div>
                   </dl>
                   <div className={tenantCardStyles.actions}>
                     {user.permissions.includes('empresas.desactivar') && (
@@ -459,6 +489,158 @@ export function TenantSelector({
             }}
           />
         )}
+        <dialog
+          ref={ownerDialog}
+          aria-labelledby="owner-dialog-title"
+          aria-modal="true"
+          className="m-auto max-h-[calc(100dvh-2rem)] w-11/12 max-w-3xl overflow-y-auto rounded-2xl border border-sky-blue bg-white p-0 text-navy shadow-2xl backdrop:bg-navy/60"
+          onCancel={(event) => {
+            event.preventDefault();
+            closeOwnerDialog();
+          }}
+        >
+          <div
+            className={`flex items-start justify-between gap-4 border-b border-sky-blue p-5 sm:p-6 ${panelHeadingStyles.heading}`}
+          >
+            <div>
+              <p className="text-sm font-semibold uppercase tracking-[.16em] text-muted">
+                Administración de plataforma
+              </p>
+              <h2 className="mt-1 text-2xl font-bold" id="owner-dialog-title">
+                Agregar propietario
+              </h2>
+              <p className="mt-1 text-sm text-muted">
+                Completa la información de acceso del propietario para{' '}
+                {ownerDialogTenant?.name}.
+              </p>
+            </div>
+            <Button
+              aria-label="Cerrar formulario"
+              className="px-3 text-xl leading-none"
+              onClick={closeOwnerDialog}
+              type="button"
+              variant="ghost"
+            >
+              ×
+            </Button>
+          </div>
+          <form
+            className="grid gap-4 p-5 sm:grid-cols-2 sm:p-6"
+            noValidate
+            onSubmit={(event) => event.preventDefault()}
+          >
+            <label className="grid gap-2 text-sm font-semibold">
+              Nombre del propietario
+              <input
+                autoComplete="name"
+                className="w-full rounded-xl border border-sky-blue bg-white px-3 py-2 font-normal outline-none focus:border-teal focus:ring-2 focus:ring-sky-blue"
+                maxLength={120}
+                minLength={2}
+                name="ownerName"
+                placeholder="Ej. Ana García"
+                required
+                value={ownerForm.ownerName}
+                onChange={(event) =>
+                  setOwnerForm((current) => ({
+                    ...current,
+                    ownerName: event.target.value,
+                  }))
+                }
+              />
+            </label>
+            <label className="grid gap-2 text-sm font-semibold">
+              Correo del propietario
+              <input
+                autoComplete="email"
+                className="w-full rounded-xl border border-sky-blue bg-white px-3 py-2 font-normal outline-none focus:border-teal focus:ring-2 focus:ring-sky-blue"
+                maxLength={150}
+                name="ownerEmail"
+                placeholder="Ej. ana@ejemplo.com"
+                required
+                type="email"
+                value={ownerForm.ownerEmail}
+                onChange={(event) =>
+                  setOwnerForm((current) => ({
+                    ...current,
+                    ownerEmail: event.target.value,
+                  }))
+                }
+              />
+            </label>
+            <label className="grid gap-2 text-sm font-semibold">
+              Contraseña inicial del propietario
+              <span className="relative block">
+                <input
+                  autoComplete="new-password"
+                  className="w-full rounded-xl border border-sky-blue bg-white px-3 py-2 pr-12 font-normal outline-none focus:border-teal focus:ring-2 focus:ring-sky-blue"
+                  maxLength={128}
+                  minLength={8}
+                  name="ownerPassword"
+                  placeholder="8 a 128 caracteres, con mayúscula, número y símbolo"
+                  required
+                  type={showOwnerPassword ? 'text' : 'password'}
+                  value={ownerForm.ownerPassword}
+                  onChange={(event) =>
+                    setOwnerForm((current) => ({
+                      ...current,
+                      ownerPassword: event.target.value,
+                    }))
+                  }
+                />
+                <PasswordVisibilityButton
+                  field="contraseña del propietario"
+                  onClick={() => setShowOwnerPassword((visible) => !visible)}
+                  visible={showOwnerPassword}
+                />
+              </span>
+            </label>
+            <label className="grid gap-2 text-sm font-semibold">
+              Confirmar contraseña del propietario
+              <span className="relative block">
+                <input
+                  autoComplete="new-password"
+                  className="w-full rounded-xl border border-sky-blue bg-white px-3 py-2 pr-12 font-normal outline-none focus:border-teal focus:ring-2 focus:ring-sky-blue"
+                  maxLength={128}
+                  minLength={8}
+                  name="confirmOwnerPassword"
+                  placeholder="Repite la contraseña"
+                  required
+                  type={showOwnerPasswordConfirmation ? 'text' : 'password'}
+                  value={ownerForm.confirmOwnerPassword}
+                  onChange={(event) =>
+                    setOwnerForm((current) => ({
+                      ...current,
+                      confirmOwnerPassword: event.target.value,
+                    }))
+                  }
+                />
+                <PasswordVisibilityButton
+                  field="confirmación de contraseña"
+                  onClick={() =>
+                    setShowOwnerPasswordConfirmation((visible) => !visible)
+                  }
+                  visible={showOwnerPasswordConfirmation}
+                />
+              </span>
+            </label>
+            <div className="flex flex-wrap justify-end gap-3 border-t border-sky-blue pt-4 sm:col-span-2">
+              <Button
+                type="button"
+                variant="secondary"
+                onClick={closeOwnerDialog}
+              >
+                Cancelar
+              </Button>
+              <Button
+                type="button"
+                disabled
+                title="La creación del propietario aún no está disponible desde el servicio actual."
+              >
+                Guardar propietario
+              </Button>
+            </div>
+          </form>
+        </dialog>
       </div>
     </section>
   );
