@@ -53,18 +53,18 @@ export const pageSteps: Record<string, InteractiveStep[]> = {
     },
     {
       title: 'Eventos por estado',
-      text: 'Eventos por estado',
+      selector: '[data-tour="dashboard-events-by-status"]',
       description: 'Compara cuántos eventos hay en cada etapa.',
     },
     {
       title: 'Presupuesto por evento',
-      text: 'Presupuesto por evento',
+      selector: '[data-tour="dashboard-budget-by-event"]',
       description:
         'Consulta los importes y la ejecución disponibles por evento.',
     },
     {
       title: 'Próximos eventos',
-      text: 'Próximos eventos',
+      selector: '[data-tour="dashboard-upcoming-events"]',
       description: 'Revisa los eventos cercanos y sus fechas.',
     },
   ],

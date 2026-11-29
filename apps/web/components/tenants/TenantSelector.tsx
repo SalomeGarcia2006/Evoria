@@ -1,18 +1,19 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useAuth } from '../../hooks/useAuth';
 import {
-  assignTenantOwner,
+  assignTenantOwnerToCompany,
   deactivateTenant,
   getTenantContext,
+  getTenantOwnerCandidates,
   getTenants,
   type CreatedTenant,
   type TenantContext,
+  type TenantOwner,
   type TenantOption,
 } from '../../services/tenants.service';
-import { getUsers, type CompanyUser } from '../../services/users.service';
 import { ConfirmProviderAction } from '../providers/ConfirmProviderAction';
 import { Button } from '../ui/Button';
 import { FeedbackMessages, useFeedback } from '../ui/Feedback';
@@ -38,11 +39,45 @@ export function TenantSelector({
   const [attempt, setAttempt] = useState(0);
   const [deactivating, setDeactivating] = useState<TenantOption | null>(null);
   const [companyContext, setCompanyContext] = useState<TenantContext>();
-  const [ownerCandidates, setOwnerCandidates] = useState<CompanyUser[]>();
-  const [selectedOwner, setSelectedOwner] = useState('');
-  const [ownerBusy, setOwnerBusy] = useState(false);
   const [ownerError, setOwnerError] = useState('');
+  const [ownerDialogTenant, setOwnerDialogTenant] =
+    useState<TenantOption | null>(null);
+  const [ownerCandidates, setOwnerCandidates] = useState<TenantOwner[]>([]);
+  const [selectedOwnerId, setSelectedOwnerId] = useState('');
+  const [ownerCandidatesLoading, setOwnerCandidatesLoading] = useState(false);
+  const [ownerSaving, setOwnerSaving] = useState(false);
+  const [ownerDialogError, setOwnerDialogError] = useState('');
+  const ownerDialog = useRef<HTMLDialogElement>(null);
   const isPlatform = user?.scope === 'platform';
+
+  useEffect(() => {
+    const dialog = ownerDialog.current;
+    if (ownerDialogTenant && dialog && !dialog.open) dialog.showModal();
+    else if (!ownerDialogTenant && dialog?.open) dialog.close();
+  }, [ownerDialogTenant]);
+
+  useEffect(() => {
+    if (!ownerDialogTenant) return;
+    let active = true;
+    getTenantOwnerCandidates(ownerDialogTenant.id)
+      .then((candidates) => {
+        if (active) setOwnerCandidates(candidates);
+      })
+      .catch((error: unknown) => {
+        if (active)
+          setOwnerDialogError(
+            error instanceof Error
+              ? error.message
+              : 'No fue posible cargar los miembros de la empresa.',
+          );
+      })
+      .finally(() => {
+        if (active) setOwnerCandidatesLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [ownerDialogTenant]);
 
   useEffect(() => {
     if (
@@ -56,8 +91,6 @@ export function TenantSelector({
       .then((context) => {
         if (active) {
           setCompanyContext(context);
-          setOwnerCandidates(undefined);
-          setSelectedOwner('');
           setOwnerError('');
         }
       })
@@ -73,57 +106,6 @@ export function TenantSelector({
       active = false;
     };
   }, [user?.scope, user?.tenant?.id, user?.permissions]);
-
-  async function chooseOwner() {
-    setOwnerBusy(true);
-    setOwnerError('');
-    try {
-      setOwnerCandidates(
-        (await getUsers()).filter(
-          (member) => member.status === 'activo' && member.id !== user?.id,
-        ),
-      );
-    } catch (error) {
-      setOwnerError(
-        error instanceof Error
-          ? error.message
-          : 'No fue posible cargar los usuarios.',
-      );
-    } finally {
-      setOwnerBusy(false);
-    }
-  }
-
-  async function saveOwner() {
-    if (!selectedOwner || ownerBusy) return;
-    const candidate = ownerCandidates?.find(
-      (member) => member.id === selectedOwner,
-    );
-    if (!candidate) return;
-    const confirmed = await feedback.confirm(
-      'Confirmar propietario',
-      `¿Confirmas que ${candidate.name} (${candidate.email}) es el propietario de esta empresa? Esta asignación no se puede cambiar desde aquí.`,
-      'Asignar propietario',
-      'warning',
-    );
-    if (!confirmed) return;
-    setOwnerBusy(true);
-    setOwnerError('');
-    try {
-      const updated = await assignTenantOwner(selectedOwner);
-      setCompanyContext(updated);
-      setOwnerCandidates(undefined);
-      feedback.notify('Propietario asignado correctamente.');
-    } catch (error) {
-      setOwnerError(
-        error instanceof Error
-          ? error.message
-          : 'No fue posible asignar el propietario.',
-      );
-    } finally {
-      setOwnerBusy(false);
-    }
-  }
 
   useEffect(() => {
     if (!isPlatform || !user?.isDeveloper) return;
@@ -186,6 +168,44 @@ export function TenantSelector({
     } finally {
       setIsChanging(false);
       setChangingTenantId(null);
+    }
+  }
+
+  function openOwnerDialog(tenant: TenantOption) {
+    setOwnerCandidates([]);
+    setSelectedOwnerId('');
+    setOwnerDialogError('');
+    setOwnerCandidatesLoading(true);
+    setOwnerDialogTenant(tenant);
+  }
+
+  function closeOwnerDialog() {
+    setOwnerDialogTenant(null);
+    setOwnerCandidates([]);
+    setSelectedOwnerId('');
+    setOwnerDialogError('');
+    setOwnerCandidatesLoading(false);
+  }
+
+  async function saveOwner(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!ownerDialogTenant || !selectedOwnerId || ownerSaving) return;
+    setOwnerSaving(true);
+    setOwnerDialogError('');
+    try {
+      await assignTenantOwnerToCompany(ownerDialogTenant.id, selectedOwnerId);
+      feedback.notify('Propietario asignado correctamente.');
+      closeOwnerDialog();
+      setIsLoading(true);
+      setAttempt((current) => current + 1);
+    } catch (error) {
+      setOwnerDialogError(
+        error instanceof Error
+          ? error.message
+          : 'No fue posible asignar el propietario.',
+      );
+    } finally {
+      setOwnerSaving(false);
     }
   }
 
@@ -274,12 +294,13 @@ export function TenantSelector({
                   ? [owner.name, 'lastName' in owner ? owner.lastName : null]
                       .filter(Boolean)
                       .join(' ')
+                      .trim() || 'No disponible'
                   : 'No disponible'}
               </dd>
             </div>
             <div>
               <dt>Correo del propietario</dt>
-              <dd>{owner?.email ?? 'No disponible'}</dd>
+              <dd>{owner?.email || 'No disponible'}</dd>
             </div>
             <div>
               <dt>NIT de la empresa</dt>
@@ -292,46 +313,14 @@ export function TenantSelector({
             </div>
           </dl>
           {ownerError && <p role="alert">{ownerError}</p>}
-          {user.isDeveloper && context && !context.owner && !created && (
-            <div className="mt-4 grid gap-3">
-              <p>
-                Esta empresa aún no tiene un propietario identificado.
-                Selecciona la cuenta correspondiente.
+          {context &&
+            !created &&
+            (!context.owner?.name || !context.owner?.email) && (
+              <p className="mt-4 text-sm text-muted">
+                Comunícate con el desarrollador para que agregue la información
+                del propietario.
               </p>
-              {ownerCandidates ? (
-                <>
-                  <label htmlFor="company-owner">Propietario</label>
-                  <select
-                    id="company-owner"
-                    value={selectedOwner}
-                    onChange={(event) => setSelectedOwner(event.target.value)}
-                  >
-                    <option value="">Selecciona un usuario</option>
-                    {ownerCandidates.map((member) => (
-                      <option key={member.id} value={member.id}>
-                        {member.name} ({member.email})
-                      </option>
-                    ))}
-                  </select>
-                  <Button
-                    type="button"
-                    onClick={() => void saveOwner()}
-                    disabled={!selectedOwner || ownerBusy}
-                  >
-                    {ownerBusy ? 'Guardando…' : 'Asignar propietario'}
-                  </Button>
-                </>
-              ) : (
-                <Button
-                  type="button"
-                  onClick={() => void chooseOwner()}
-                  disabled={ownerBusy}
-                >
-                  {ownerBusy ? 'Cargando…' : 'Identificar propietario'}
-                </Button>
-              )}
-            </div>
-          )}
+            )}
         </section>
       </>
     );
@@ -415,6 +404,39 @@ export function TenantSelector({
                     <dd className="mt-1 break-all text-sm font-semibold">
                       {tenant.nit}
                     </dd>
+                    <div className="mt-4 grid gap-2 rounded-xl border border-sky-blue bg-white/70 p-3">
+                      <div>
+                        <dt className="text-xs font-semibold uppercase tracking-wide text-muted">
+                          Nombre del propietario
+                        </dt>
+                        <dd className="mt-1 break-words text-sm font-semibold">
+                          {tenant.owner
+                            ? [tenant.owner.name, tenant.owner.lastName]
+                                .filter(Boolean)
+                                .join(' ')
+                                .trim() || 'No disponible'
+                            : 'No disponible'}
+                        </dd>
+                      </div>
+                      <div>
+                        <dt className="text-xs font-semibold uppercase tracking-wide text-muted">
+                          Correo del propietario
+                        </dt>
+                        <dd className="mt-1 break-all text-sm font-semibold">
+                          {tenant.owner?.email || 'No disponible'}
+                        </dd>
+                      </div>
+                      {user.permissions.includes('empresas.editar') &&
+                        (!tenant.owner?.name || !tenant.owner?.email) && (
+                          <Button
+                            type="button"
+                            variant="secondary"
+                            onClick={() => openOwnerDialog(tenant)}
+                          >
+                            Agregar propietario
+                          </Button>
+                        )}
+                    </div>
                   </dl>
                   <div className={tenantCardStyles.actions}>
                     {user.permissions.includes('empresas.desactivar') && (
@@ -459,6 +481,119 @@ export function TenantSelector({
             }}
           />
         )}
+        <dialog
+          ref={ownerDialog}
+          aria-labelledby="owner-dialog-title"
+          aria-modal="true"
+          className="m-auto max-h-[calc(100dvh-2rem)] w-11/12 max-w-3xl overflow-y-auto rounded-2xl border border-sky-blue bg-white p-0 text-navy shadow-2xl backdrop:bg-navy/60"
+          onCancel={(event) => {
+            event.preventDefault();
+            if (!ownerSaving) closeOwnerDialog();
+          }}
+        >
+          <div
+            className={`flex items-start justify-between gap-4 border-b border-sky-blue p-5 sm:p-6 ${panelHeadingStyles.heading}`}
+          >
+            <div>
+              <p className="text-sm font-semibold uppercase tracking-[.16em] text-muted">
+                Administración de plataforma
+              </p>
+              <h2 className="mt-1 text-2xl font-bold" id="owner-dialog-title">
+                Agregar propietario
+              </h2>
+              <p className="mt-1 text-sm text-muted">
+                Selecciona un miembro activo de {ownerDialogTenant?.name} para
+                asignarlo como propietario.
+              </p>
+            </div>
+            <Button
+              aria-label="Cerrar formulario"
+              disabled={ownerSaving}
+              className="px-3 text-xl leading-none"
+              onClick={closeOwnerDialog}
+              type="button"
+              variant="ghost"
+            >
+              ×
+            </Button>
+          </div>
+          <form
+            className="grid gap-4 p-5 sm:p-6"
+            onSubmit={(event) => void saveOwner(event)}
+          >
+            <label
+              className="grid gap-2 text-sm font-semibold"
+              htmlFor="tenant-owner-member"
+            >
+              Miembro activo de la empresa
+              <select
+                className="w-full rounded-xl border border-sky-blue bg-white px-3 py-2 font-normal outline-none focus:border-teal focus:ring-2 focus:ring-sky-blue"
+                disabled={
+                  ownerCandidatesLoading ||
+                  ownerSaving ||
+                  ownerCandidates.length === 0
+                }
+                id="tenant-owner-member"
+                required
+                value={selectedOwnerId}
+                onChange={(event) => setSelectedOwnerId(event.target.value)}
+              >
+                <option value="">
+                  {ownerCandidatesLoading
+                    ? 'Cargando miembros…'
+                    : 'Selecciona un miembro'}
+                </option>
+                {ownerCandidates.map((candidate) => (
+                  <option key={candidate.id} value={candidate.id}>
+                    {[candidate.name, candidate.lastName]
+                      .filter(Boolean)
+                      .join(' ')}{' '}
+                    ({candidate.email})
+                  </option>
+                ))}
+              </select>
+            </label>
+            {ownerCandidatesLoading && (
+              <p className="text-sm text-muted" role="status">
+                Cargando miembros activos…
+              </p>
+            )}
+            {!ownerCandidatesLoading &&
+              !ownerDialogError &&
+              ownerCandidates.length === 0 && (
+                <p className="rounded-lg bg-sky-blue/30 p-3 text-sm text-muted">
+                  Esta empresa no tiene miembros activos disponibles para
+                  asignar como propietario.
+                </p>
+              )}
+            {ownerDialogError && (
+              <p
+                className="rounded-lg bg-red-50 p-3 text-sm text-red-800"
+                role="alert"
+              >
+                {ownerDialogError}
+              </p>
+            )}
+            <div className="flex flex-wrap justify-end gap-3 border-t border-sky-blue pt-4">
+              <Button
+                type="button"
+                variant="secondary"
+                disabled={ownerSaving}
+                onClick={closeOwnerDialog}
+              >
+                Cancelar
+              </Button>
+              <Button
+                type="submit"
+                disabled={
+                  ownerCandidatesLoading || !selectedOwnerId || ownerSaving
+                }
+              >
+                {ownerSaving ? 'Asignando…' : 'Asignar propietario'}
+              </Button>
+            </div>
+          </form>
+        </dialog>
       </div>
     </section>
   );

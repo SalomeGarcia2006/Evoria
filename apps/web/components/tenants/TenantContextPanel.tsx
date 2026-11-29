@@ -172,22 +172,17 @@ export function TenantContextPanel() {
   }
 
   async function renewRegistrationLink() {
-    if (registrationBusy) return;
-    const confirmed = await feedback.confirm(
-      'Renovar enlace de registro',
-      'El enlace actual dejará de funcionar de inmediato, incluso para registros que aún no se hayan confirmado.',
-      'Renovar enlace',
-      'warning',
-      'RENOVAR',
-    );
-    if (!confirmed) return;
+    if (registrationBusy || !editable) return;
     setRegistrationBusy(true);
     try {
       const link = await rotateTenantRegistrationLink();
       setRegistrationLink(link.url);
-      feedback.notify('Se generó un nuevo enlace de registro.');
     } catch (err) {
-      feedback.notify(apiErrorMessage(err), 'error');
+      feedback.guide(
+        apiErrorMessage(err),
+        'No se pudo renovar el enlace de registro',
+        'error',
+      );
     } finally {
       setRegistrationBusy(false);
     }

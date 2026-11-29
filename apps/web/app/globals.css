@@ -2178,6 +2178,14 @@ textarea:disabled:not(:root:not([data-theme='dark']) [data-inventory-scope] *),
   color: #65789e;
 }
 
+.registration-card .registration-email-domain {
+  flex: 0 0 auto;
+  color: #65789e;
+  font-size: 0.95rem;
+  font-weight: 400;
+  white-space: nowrap;
+}
+
 .registration-card .login-toggle-password {
   color: #65759a;
 }
@@ -2319,7 +2327,8 @@ textarea:disabled:not(:root:not([data-theme='dark']) [data-inventory-scope] *),
 }
 
 [data-theme='dark'] .registration-card .login-field label,
-[data-theme='dark'] .registration-card .login-input-container input {
+[data-theme='dark'] .registration-card .login-input-container input,
+[data-theme='dark'] .registration-card .registration-email-domain {
   color: #f2f5ff;
 }
 
