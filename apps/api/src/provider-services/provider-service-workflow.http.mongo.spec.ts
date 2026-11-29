@@ -156,6 +156,13 @@ test('HTTP: confirmación de proveedor, presupuesto, correo y aislamiento en Mon
         'Debe existir el correo real construido por el servicio',
       );
       assert.equal(message.to, 'provider@example.test');
+      const company = await api.connection
+        .collection('tenants')
+        .findOne({ _id: tenantId });
+      assert.ok(company);
+      assert.ok(message.text.includes(`Nombre: ${company.name}`));
+      assert.ok(message.text.includes(`NIT: ${company.nit}`));
+      assert.ok(message.html?.includes(company.nit as string));
       const url = new URL(message.text.match(/http[^\s]+/)![0]);
       const params = new URLSearchParams(url.hash.slice(1));
       return { serviceId: id, token: params.get('token')! };
