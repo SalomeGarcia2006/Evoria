@@ -4,6 +4,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import {
   useEffect,
+  useId,
   useRef,
   useState,
   type FormEvent,
@@ -18,6 +19,8 @@ export function LandingPage() {
   const [scrolled, setScrolled] = useState(false);
   const [contactDraft, setContactDraft] = useState<string | null>(null);
   const toggleRef = useRef<HTMLButtonElement>(null);
+  const termsDialogRef = useRef<HTMLDialogElement>(null);
+  const termsTitleId = useId();
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 50);
     window.addEventListener('scroll', onScroll, { passive: true });
@@ -644,6 +647,13 @@ export function LandingPage() {
               <a href="#modulos">Módulos</a>
               <a href="#equipo">Equipo</a>
               <a href="#contacto">Contacto</a>
+              <button
+                className="footer-terms-link"
+                onClick={() => termsDialogRef.current?.showModal()}
+                type="button"
+              >
+                Términos y condiciones
+              </button>
             </div>
           </div>
           <div className="footer-bottom">
@@ -654,6 +664,135 @@ export function LandingPage() {
           </div>
         </div>
       </footer>
+      <dialog
+        aria-labelledby={termsTitleId}
+        className="landing-terms-dialog"
+        ref={termsDialogRef}
+      >
+        <div className="landing-terms-dialog__header">
+          <h2 id={termsTitleId}>Términos y condiciones</h2>
+          <button
+            aria-label="Cerrar términos y condiciones"
+            className="landing-terms-dialog__close"
+            onClick={() => termsDialogRef.current?.close()}
+            type="button"
+          >
+            ×
+          </button>
+        </div>
+        <div className="landing-terms-dialog__content">
+          <p>Última actualización: diciembre de 2026.</p>
+          <section>
+            <h3>1. Objeto y alcance</h3>
+            <p>
+              EVORIA es un proyecto formativo para la planificación y gestión de
+              eventos, recursos, inventario, presupuestos y cronogramas. La
+              plataforma está destinada a apoyar actividades autorizadas de la
+              organización y su uso debe realizarse de forma responsable,
+              respetuosa y coherente con el propósito académico del proyecto.
+            </p>
+          </section>
+          <section>
+            <h3>2. Cuentas y acceso</h3>
+            <p>
+              Cada persona es responsable de mantener la confidencialidad de sus
+              credenciales, cerrar sesión cuando use equipos compartidos y
+              comunicar de inmediato cualquier acceso no autorizado. No se deben
+              compartir cuentas, contraseñas ni códigos de acceso con otras
+              personas.
+            </p>
+            <p>
+              El acceso a las funciones de EVORIA depende del perfil asignado
+              por la organización. Cada usuario debe utilizar únicamente los
+              permisos necesarios para cumplir sus responsabilidades.
+            </p>
+          </section>
+          <section>
+            <h3>3. Uso aceptable</h3>
+            <p>
+              Está prohibido usar la plataforma para alterar, eliminar, divulgar
+              o consultar información sin autorización; suplantar a otras
+              personas; intentar eludir controles de seguridad; o emplear EVORIA
+              para actividades contrarias a las normas de la organización.
+            </p>
+            <p>
+              Las personas con permisos de administración deben actuar con
+              especial cuidado al crear usuarios, modificar perfiles, asignar
+              permisos o desactivar accesos, ya que estas acciones pueden
+              afectar la operación de otros integrantes del equipo.
+            </p>
+          </section>
+          <section>
+            <h3>4. Información registrada</h3>
+            <p>
+              La información de eventos, recursos, inventario, proveedores,
+              presupuestos y cronogramas debe ser veraz, pertinente y estar
+              actualizada. Quien registre o modifique información es responsable
+              de revisar su exactitud antes de guardarla.
+            </p>
+            <p>
+              No se debe incorporar información personal, comercial o de
+              terceros que no sea necesaria para la gestión del evento ni para
+              la cual se cuente con autorización cuando esta sea requerida.
+            </p>
+          </section>
+          <section>
+            <h3>5. Tratamiento y protección de datos</h3>
+            <p>
+              EVORIA puede almacenar datos de identificación, contacto, perfiles
+              de acceso y registros operativos necesarios para el funcionamiento
+              del proyecto. Estos datos se utilizan para administrar cuentas,
+              controlar permisos, gestionar eventos y mantener la trazabilidad
+              de las acciones realizadas.
+            </p>
+            <p>
+              Los usuarios deben tratar la información a la que acceden como
+              confidencial y evitar su copia, descarga o divulgación fuera de
+              las actividades autorizadas. Para consultas o solicitudes sobre la
+              información registrada, utiliza los canales de contacto de la
+              organización.
+            </p>
+          </section>
+          <section>
+            <h3>6. Disponibilidad y mejoras</h3>
+            <p>
+              Al ser un proyecto en desarrollo, EVORIA puede presentar
+              actualizaciones, mantenimientos, cambios de interfaz o periodos de
+              indisponibilidad. Se procurará conservar la información y
+              comunicar los cambios relevantes cuando sea posible, pero las
+              funcionalidades pueden ajustarse como parte de su evolución.
+            </p>
+          </section>
+          <section>
+            <h3>7. Propiedad y contenidos</h3>
+            <p>
+              El nombre, la identidad visual, el código y los contenidos de
+              EVORIA forman parte del proyecto formativo. No deben copiarse,
+              reutilizarse ni distribuirse fuera del contexto autorizado sin la
+              aprobación de sus responsables.
+            </p>
+          </section>
+          <section>
+            <h3>8. Cambios en estos términos</h3>
+            <p>
+              Estos términos pueden actualizarse para reflejar cambios en el
+              proyecto, sus funcionalidades o su forma de uso. La fecha de
+              actualización mostrada al inicio permite identificar la versión
+              vigente. El uso continuado de EVORIA después de una actualización
+              supone el compromiso de revisar y cumplir los términos vigentes.
+            </p>
+          </section>
+        </div>
+        <div className="landing-terms-dialog__footer">
+          <button
+            className="btn btn-primary"
+            onClick={() => termsDialogRef.current?.close()}
+            type="button"
+          >
+            Entendido
+          </button>
+        </div>
+      </dialog>
     </div>
   );
 }
