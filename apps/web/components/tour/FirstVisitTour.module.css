@@ -53,6 +53,7 @@
   gap: 1rem;
 }
 .heading h2 {
+  margin: 0;
   font-size: 1.1rem;
   font-weight: 800;
 }
@@ -65,6 +66,46 @@
   color: var(--evoria-muted);
   font-size: 0.875rem;
   line-height: 1.5;
+}
+.faqButton {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 0.7rem;
+  margin: 0.95rem 0 0.25rem;
+  padding: 0.7rem 0.8rem;
+  border: 1px solid var(--evoria-border);
+  border-radius: 0.75rem;
+  background: var(--evoria-select-hover);
+  color: var(--evoria-ink);
+  font-weight: 750;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    border-color 0.2s ease,
+    transform 0.2s ease;
+}
+.faqButton:hover {
+  transform: translateY(-1px);
+  border-color: var(--evoria-focus);
+}
+.faqButtonIcon {
+  display: grid;
+  width: 1.9rem;
+  height: 1.9rem;
+  flex: 0 0 1.9rem;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--evoria-action);
+  color: white;
+  font-weight: 800;
+}
+.faqButtonArrow {
+  margin-left: auto;
+  color: var(--evoria-muted);
+  font-size: 1.4rem;
+  line-height: 1;
 }
 .accessMessage {
   padding: 0.8rem 0.9rem;
