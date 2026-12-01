@@ -1,8 +1,7 @@
 'use client';
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import {
   PROVIDER_CATEGORIES,
-  type EventProviderService,
   type ProviderCategory,
   type ProviderList,
 } from '@evoria/contracts';
@@ -10,7 +9,6 @@ import type { EventItem } from '../../services/events.service';
 import {
   getProviders,
   createProviderService,
-  updateProviderService,
 } from '../../services/providers.service';
 import { useAuth } from '../../hooks/useAuth';
 import { Button } from '../ui/Button';
@@ -32,28 +30,25 @@ function eventDay(value: string) {
 
 export function ProviderServiceDialog({
   event,
-  service,
   onClose,
   onSaved,
 }: {
   event: EventItem;
-  service?: EventProviderService;
   onClose: () => void;
-  onSaved: () => void;
+  onSaved: (service: import('@evoria/contracts').EventProviderService) => void;
 }) {
   const { can } = useAuth();
   const canSelect = can('proveedores.ver');
   const [values, setValues] = useState({
-    providerId: service?.providerId ?? '',
-    serviceName: service?.serviceName ?? '',
-    description: service?.description ?? '',
-    startDate: service?.startDate ?? '',
-    startTime: service?.startTime ?? '',
-    endDate: service?.endDate ?? '',
-    endTime: service?.endTime ?? '',
-    amount: service ? String(service.agreedAmountCop) : '',
+    providerId: '',
+    serviceName: '',
+    description: '',
+    startDate: '',
+    startTime: '',
+    endDate: '',
+    endTime: '',
+    amount: '',
   });
-  const [search, setSearch] = useState('');
   const [category, setCategory] = useState<ProviderCategory | ''>('');
   const [attempt, setAttempt] = useState(0);
   const [providers, setProviders] = useState<{
@@ -61,18 +56,17 @@ export function ProviderServiceDialog({
     data?: ProviderList;
     error?: string;
   }>();
-  const [selectedProvider, setSelectedProvider] = useState(service?.provider);
+  const submission = useRef<{ fingerprint: string; key: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const feedback = useFeedback();
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [validationAlert, setValidationAlert] = useState<string | null>(null);
-  const key = JSON.stringify([search, category, attempt]);
+  const key = JSON.stringify([category, attempt]);
   useEffect(() => {
     if (!canSelect) return;
     let active = true;
     const timer = setTimeout(() => {
       getProviders({
-        search,
         category: category || undefined,
         status: 'activo',
         page: 1,
@@ -83,7 +77,6 @@ export function ProviderServiceDialog({
           for (let page = 2; page <= data.pagination.totalPages; page += 1) {
             if (!active) return data;
             const next = await getProviders({
-              search,
               category: category || undefined,
               status: 'activo',
               page,
@@ -111,7 +104,7 @@ export function ProviderServiceDialog({
       active = false;
       clearTimeout(timer);
     };
-  }, [canSelect, key, search, category]);
+  }, [canSelect, key, category]);
   const providerData = providers?.key === key ? providers.data : undefined;
   const providerError = providers?.key === key ? providers.error : undefined;
   const eventStart = eventDay(event.startAt);
@@ -166,19 +159,15 @@ export function ProviderServiceDialog({
       agreedAmountCop: amount,
     };
     try {
-      if (service)
-        await updateProviderService(event.id, service.id, {
-          ...body,
-          ...(values.providerId !== service.providerId
-            ? { providerId: values.providerId }
-            : {}),
-        });
-      else
-        await createProviderService(event.id, {
-          ...body,
-          providerId: values.providerId,
-        });
-      onSaved();
+      const fingerprint = JSON.stringify([event.id, values.providerId, body]);
+      if (submission.current?.fingerprint !== fingerprint)
+        submission.current = { fingerprint, key: crypto.randomUUID() };
+      const created = await createProviderService(event.id, {
+        ...body,
+        providerId: values.providerId,
+        idempotencyKey: submission.current.key,
+      });
+      onSaved(created);
     } catch (err) {
       feedback.notify(apiErrorMessage(err), 'error');
       setErrors(
@@ -198,11 +187,7 @@ export function ProviderServiceDialog({
   }
   return (
     <ProviderDialogShell
-      title={
-        service
-          ? 'Editar servicio de proveedor'
-          : 'Asignar servicio de proveedor'
-      }
+      title="Solicitar confirmación del proveedor"
       busy={busy}
       onClose={onClose}
       tourTarget="provider-service-dialog-tour-target"
@@ -218,34 +203,24 @@ export function ProviderServiceDialog({
         <fieldset disabled={busy} className="grid min-w-0 gap-4">
           {canSelect ? (
             <div className="grid gap-3 rounded-xl border border-sky-blue p-4">
-              <div className="grid gap-3 sm:grid-cols-2">
-                <Field
-                  label="Buscar proveedor"
-                  value={search}
-                  maxLength={120}
+              <label className="grid gap-2 text-sm font-semibold">
+                Categoría del proveedor
+                <select
+                  aria-label="Categoría del proveedor"
+                  className={inputClass}
+                  value={category}
                   onChange={(e) => {
-                    setSearch(e.target.value);
+                    setCategory(e.target.value as ProviderCategory | '');
                   }}
-                />
-                <label className="grid gap-2 text-sm font-semibold">
-                  Categoría del proveedor
-                  <select
-                    aria-label="Categoría del proveedor"
-                    className={inputClass}
-                    value={category}
-                    onChange={(e) => {
-                      setCategory(e.target.value as ProviderCategory | '');
-                    }}
-                  >
-                    <option value="">Todas las categorías</option>
-                    {PROVIDER_CATEGORIES.map((value) => (
-                      <option key={value} value={value}>
-                        {categoryLabels[value]}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              </div>
+                >
+                  <option value="">Todas las categorías</option>
+                  {PROVIDER_CATEGORIES.map((value) => (
+                    <option key={value} value={value}>
+                      {categoryLabels[value]}
+                    </option>
+                  ))}
+                </select>
+              </label>
               {providerError ? (
                 <>
                   <ErrorMessage message={providerError} />
@@ -276,24 +251,9 @@ export function ProviderServiceDialog({
                       onChange={(e) => {
                         const id = e.target.value;
                         setValues({ ...values, providerId: id });
-                        setSelectedProvider(
-                          providerData.items.find((item) => item.id === id) ??
-                            service?.provider,
-                        );
                       }}
                     >
                       <option value="">Seleccionar proveedor</option>
-                      {selectedProvider &&
-                        !providerData.items.some(
-                          (item) => item.id === selectedProvider.id,
-                        ) && (
-                          <option value={selectedProvider.id}>
-                            {selectedProvider.name}
-                            {selectedProvider.status === 'inactivo'
-                              ? ' · Inactivo (acuerdo histórico)'
-                              : ' · Seleccionado'}
-                          </option>
-                        )}
                       {providerData.items.map((item) => (
                         <option key={item.id} value={item.id}>
                           {item.name}
@@ -317,12 +277,7 @@ export function ProviderServiceDialog({
                 </>
               )}
             </div>
-          ) : (
-            <p>
-              Proveedor: <strong>{service?.provider.name}</strong> · Sin permiso
-              para cambiar el contacto.
-            </p>
-          )}
+          ) : null}
           <Field
             label="Nombre del servicio"
             required
@@ -354,17 +309,17 @@ export function ProviderServiceDialog({
                 },
                 {
                   key: 'startTime',
-                  label: 'Hora de inicio (opcional)',
+                  label: 'Hora de inicio',
                   type: 'time',
                 },
                 {
                   key: 'endDate',
-                  label: 'Fecha de fin (opcional)',
+                  label: 'Fecha de fin',
                   type: 'date',
                 },
                 {
                   key: 'endTime',
-                  label: 'Hora de fin (opcional)',
+                  label: 'Hora de fin',
                   type: 'time',
                 },
               ] as const
@@ -401,12 +356,12 @@ export function ProviderServiceDialog({
             onChange={(e) => setValues({ ...values, amount: e.target.value })}
           />
           <p className="text-sm text-muted">
-            Registra el acuerdo confirmado con el proveedor. Evoria no consulta
-            disponibilidad ni modifica el inventario.
+            Enviaremos estos datos al correo del proveedor para que acepte o
+            rechace sin iniciar sesión.
           </p>
           <p className="text-sm text-muted">
-            El valor confirmado se registra como gasto del presupuesto. Al
-            editarlo, se ajusta el gasto y se valida el saldo disponible.
+            El valor solo contará como gasto cuando el proveedor acepte y haya
+            saldo suficiente.
           </p>
         </fieldset>
         <div className="flex flex-wrap justify-end gap-3">
@@ -419,7 +374,7 @@ export function ProviderServiceDialog({
             Cancelar
           </Button>
           <Button disabled={busy}>
-            {busy ? 'Guardando…' : 'Guardar servicio'}
+            {busy ? 'Enviando…' : 'Enviar solicitud por correo'}
           </Button>
         </div>
       </form>

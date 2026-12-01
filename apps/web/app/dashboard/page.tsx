@@ -280,7 +280,7 @@ export default function DashboardPage() {
         </section>
         <section className="grid gap-6 xl:grid-cols-2">
           {summary?.events && (
-            <Card>
+            <Card data-tour="dashboard-events-by-status">
               <div className="flex items-center justify-between gap-4">
                 <h3 className="text-lg font-bold">Eventos por estado</h3>
                 <span className="shrink-0 text-sm text-muted">
@@ -390,7 +390,7 @@ export default function DashboardPage() {
             </Card>
           )}
           {summary?.budgets && data?.budgets && (
-            <Card>
+            <Card data-tour="dashboard-budget-by-event">
               <h3 className="text-lg font-bold">Presupuesto por evento</h3>
               <p className="mt-1 text-sm text-muted">
                 Ejecutado frente a asignado, sin eventos cancelados
@@ -463,7 +463,7 @@ export default function DashboardPage() {
           )}
         </section>
         {summary?.events && (
-          <Card>
+          <Card data-tour="dashboard-upcoming-events">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <h3 className="text-lg font-bold">Próximos eventos</h3>
               <Link

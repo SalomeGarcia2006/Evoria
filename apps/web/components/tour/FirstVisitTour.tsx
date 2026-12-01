@@ -710,7 +710,7 @@ export function FirstVisitTour() {
           popover: {
             title: `Conoce ${guide.title}`,
             description: `${guide.description} Elige cómo quieres recorrer esta guía.`,
-            showButtons: [],
+            showButtons: ['close'],
           },
         });
       } else if (continuation?.direction === 'forward') {
@@ -1698,7 +1698,6 @@ export function FirstVisitTour() {
                   </span>
                   <span>
                     <strong>Ver guía de {guides[guidePathname].title}</strong>
-                    <small>Recorrido interactivo de 2 minutos</small>
                   </span>
                 </button>
               ) : (

@@ -1,11 +1,19 @@
 import { apiRequest } from './api';
 
+export type TenantOwner = {
+  id: string;
+  name: string;
+  lastName: string | null;
+  email: string;
+};
+
 export interface TenantOption {
   id: string;
   name: string;
   nit: string;
   slug: string;
   status: 'activo' | 'inactivo';
+  owner?: TenantOwner | null;
 }
 
 export async function getTenants(): Promise<TenantOption[]> {
@@ -37,6 +45,16 @@ export interface CreatedTenant {
   };
 }
 
+export async function getTenantOwnerCandidates(
+  tenantId: string,
+): Promise<TenantOwner[]> {
+  const response = await apiRequest<{ data: TenantOwner[] }>(
+    `/tenants/${encodeURIComponent(tenantId)}/owner-candidates`,
+    { credentials: 'include', cache: 'no-store' },
+  );
+  return response.data;
+}
+
 export async function createTenant(
   payload: CreateTenantPayload,
 ): Promise<CreatedTenant> {
@@ -60,12 +78,7 @@ export type TenantArea = {
 export type TenantContext = {
   id: string;
   nit: string;
-  owner: {
-    id: string;
-    name: string;
-    lastName: string | null;
-    email: string;
-  } | null;
+  owner: TenantOwner | null;
   emailDomain: string | null;
   sector: string | null;
   operationalDescription: string | null;
@@ -83,6 +96,22 @@ export async function assignTenantOwner(
 ): Promise<TenantContext> {
   const response = await apiRequest<{ data: TenantContext }>(
     '/tenants/context/owner',
+    {
+      method: 'PATCH',
+      credentials: 'include',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ userId }),
+    },
+  );
+  return response.data;
+}
+
+export async function assignTenantOwnerToCompany(
+  tenantId: string,
+  userId: string,
+): Promise<TenantContext> {
+  const response = await apiRequest<{ data: TenantContext }>(
+    `/tenants/${encodeURIComponent(tenantId)}/owner`,
     {
       method: 'PATCH',
       credentials: 'include',

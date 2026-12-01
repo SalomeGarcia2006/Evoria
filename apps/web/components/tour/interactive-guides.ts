@@ -53,18 +53,18 @@ export const pageSteps: Record<string, InteractiveStep[]> = {
     },
     {
       title: 'Eventos por estado',
-      text: 'Eventos por estado',
+      selector: '[data-tour="dashboard-events-by-status"]',
       description: 'Compara cuántos eventos hay en cada etapa.',
     },
     {
       title: 'Presupuesto por evento',
-      text: 'Presupuesto por evento',
+      selector: '[data-tour="dashboard-budget-by-event"]',
       description:
         'Consulta los importes y la ejecución disponibles por evento.',
     },
     {
       title: 'Próximos eventos',
-      text: 'Próximos eventos',
+      selector: '[data-tour="dashboard-upcoming-events"]',
       description: 'Revisa los eventos cercanos y sus fechas.',
     },
   ],
@@ -846,7 +846,7 @@ export const formGuides: Record<string, FormGuide> = {
         selector: '[data-tour="assignment-service-open"]',
         permission: 'servicios_proveedor.crear',
         description:
-          'Abre el formulario para registrar un servicio de proveedor. Requiere acceso a proveedores y cumplir los requisitos de presupuesto.',
+          'Abre el formulario para enviar al proveedor una solicitud de confirmación por correo. Requiere acceso a proveedores.',
         openDialogOnNext: {
           triggerSelector: '[data-tour="assignment-service-open"]',
           preserveDialogDuringTour: true,
@@ -1015,11 +1015,6 @@ export const formGuides: Record<string, FormGuide> = {
         selector: '[aria-label="Seleccionar rango de fechas"]',
         description:
           'Programa las fechas dentro del periodo permitido del evento.',
-      },
-      {
-        title: 'Responsable',
-        text: 'Responsable',
-        description: 'Puedes asociar una persona responsable de la actividad.',
       },
       {
         title: 'Guardar actividad',
