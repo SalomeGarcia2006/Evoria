@@ -309,17 +309,17 @@ export function ProviderServiceDialog({
                 },
                 {
                   key: 'startTime',
-                  label: 'Hora de inicio (opcional)',
+                  label: 'Hora de inicio',
                   type: 'time',
                 },
                 {
                   key: 'endDate',
-                  label: 'Fecha de fin (opcional)',
+                  label: 'Fecha de fin',
                   type: 'date',
                 },
                 {
                   key: 'endTime',
-                  label: 'Hora de fin (opcional)',
+                  label: 'Hora de fin',
                   type: 'time',
                 },
               ] as const
