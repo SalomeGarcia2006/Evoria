@@ -2,6 +2,7 @@
 
 import { driver, type DriveStep } from 'driver.js';
 import Image from 'next/image';
+import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { useAuth } from '../../hooks/useAuth';
@@ -502,6 +503,8 @@ export function FirstVisitTour() {
   const router = useRouter();
   const guidePathname = guidePathForPathname(pathname);
   const manualPathname = manualPathForGuidePath(guidePathname);
+  const isFrequentlyAskedQuestionsPage =
+    pathname === '/ayuda/preguntas-frecuentes';
   const userId = user?.id;
   const permissions = user?.permissions;
   const isDeveloper = user?.isDeveloper;
@@ -1639,6 +1642,27 @@ export function FirstVisitTour() {
               ×
             </button>
           </div>
+          <Link
+            className={styles.faqButton}
+            href={
+              isFrequentlyAskedQuestionsPage
+                ? '/dashboard'
+                : '/ayuda/preguntas-frecuentes'
+            }
+            onClick={() => setOpen(false)}
+          >
+            <span className={styles.faqButtonIcon} aria-hidden="true">
+              {isFrequentlyAskedQuestionsPage ? '←' : '?'}
+            </span>
+            <span>
+              {isFrequentlyAskedQuestionsPage
+                ? 'Volver al panel principal'
+                : 'Preguntas frecuentes'}
+            </span>
+            <span className={styles.faqButtonArrow} aria-hidden="true">
+              ›
+            </span>
+          </Link>
           {!user?.tenant ? (
             <p className={styles.accessMessage} role="status">
               Debes estar unido a una empresa para consultar las guías y el
@@ -1680,7 +1704,9 @@ export function FirstVisitTour() {
                   ))}
                 </section>
               ) : null}
-              <p>Consulta cómo funciona el módulo en el que estás.</p>
+              {!isFrequentlyAskedQuestionsPage && (
+                <p>Consulta cómo funciona el módulo en el que estás.</p>
+              )}
               {guides[guidePathname] ? (
                 <button
                   type="button"
@@ -1700,9 +1726,9 @@ export function FirstVisitTour() {
                     <strong>Ver guía de {guides[guidePathname].title}</strong>
                   </span>
                 </button>
-              ) : (
+              ) : !isFrequentlyAskedQuestionsPage ? (
                 <p>Abre un módulo para consultar su guía.</p>
-              )}
+              ) : null}
               {topics.length > 0 && (
                 <>
                   <h3>Manual de este módulo</h3>
